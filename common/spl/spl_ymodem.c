@@ -86,7 +86,8 @@ int spl_ymodem_load_image(struct spl_image_info *spl_image,
 	struct image_header *ih = NULL;
 	ulong addr = 0;
 
-	info.mode = xyzModem_ymodem;
+	puts("SPL UART: waiting for raw payload by XMODEM\n");
+	info.mode = xyzModem_xmodem;
 	ret = xyzModem_stream_open(&info, &err);
 	if (ret) {
 		printf("spl: ymodem err - %s\n", xyzModem_error(err));
@@ -160,6 +161,7 @@ end_stream:
 	xyzModem_stream_close(&err);
 	xyzModem_stream_terminate(false, &getcymodem);
 
+	spl_image->size = size;
 	printf("Loaded %lu bytes\n", size);
 
 #ifdef CONFIG_SPL_GZIP

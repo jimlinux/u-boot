@@ -13,11 +13,53 @@
 
 DECLARE_GLOBAL_DATA_PTR;
 
+static int send_ipi_hart(struct ipi_data *ipi, u32 hart, int wait)
+{
+	int ret, pending;
+
+	if (hart == gd->arch.boot_hart)
+		return -EINVAL;
+
+	if (hart >= CONFIG_NR_CPUS) {
+		pr_err("Hart ID %d is out of range, increase CONFIG_NR_CPUS\n",
+		       hart);
+		return -EINVAL;
+	}
+
+#ifndef CONFIG_XIP
+	if (!(gd->arch.available_harts & (1 << hart)))
+		return -ENODEV;
+#endif
+
+	gd->arch.ipi[hart].addr = ipi->addr;
+	gd->arch.ipi[hart].arg0 = ipi->arg0;
+	gd->arch.ipi[hart].arg1 = ipi->arg1;
+
+	/* Publish the parameters before waking the target hart. */
+	__smp_store_release(&gd->arch.ipi[hart].valid, 1);
+
+	ret = riscv_send_ipi(hart);
+	if (ret) {
+		pr_err("Cannot send IPI to hart %d\n", hart);
+		return ret;
+	}
+
+	if (wait) {
+		do {
+			ret = riscv_get_ipi(hart, &pending);
+			if (ret)
+				return ret;
+		} while (pending);
+	}
+
+	return 0;
+}
+
 static int send_ipi_many(struct ipi_data *ipi, int wait)
 {
 	ofnode node, cpus;
 	u32 reg;
-	int ret, pending;
+	int ret;
 
 	cpus = ofnode_path("/cpus");
 	if (!ofnode_valid(cpus)) {
@@ -26,57 +68,18 @@ static int send_ipi_many(struct ipi_data *ipi, int wait)
 	}
 
 	ofnode_for_each_subnode(node, cpus) {
-		/* skip if hart is marked as not available in the device tree */
 		if (!ofnode_is_available(node))
 			continue;
 
-		/* read hart ID of CPU */
 		ret = ofnode_read_u32(node, "reg", &reg);
+		if (ret || reg == gd->arch.boot_hart)
+			continue;
+
+		ret = send_ipi_hart(ipi, reg, wait);
+		if (ret == -ENODEV)
+			continue;
 		if (ret)
-			continue;
-
-		/* skip if it is the hart we are running on */
-		if (reg == gd->arch.boot_hart)
-			continue;
-
-		if (reg >= CONFIG_NR_CPUS) {
-			pr_err("Hart ID %d is out of range, increase CONFIG_NR_CPUS\n",
-			       reg);
-			continue;
-		}
-
-#ifndef CONFIG_XIP
-		/* skip if hart is not available */
-		if (!(gd->arch.available_harts & (1 << reg)))
-			continue;
-#endif
-
-		gd->arch.ipi[reg].addr = ipi->addr;
-		gd->arch.ipi[reg].arg0 = ipi->arg0;
-		gd->arch.ipi[reg].arg1 = ipi->arg1;
-
-		/*
-		 * Ensure valid only becomes set when the IPI parameters are
-		 * set. An IPI may already be pending on other harts, so we
-		 * need a way to signal that the IPI device has been
-		 * initialized, and that it is ok to call the function.
-		 */
-		__smp_store_release(&gd->arch.ipi[reg].valid, 1);
-
-		ret = riscv_send_ipi(reg);
-		if (ret) {
-			pr_err("Cannot send IPI to hart %d\n", reg);
 			return ret;
-		}
-
-		if (wait) {
-			pending = 1;
-			while (pending) {
-				ret = riscv_get_ipi(reg, &pending);
-				if (ret)
-					return ret;
-			}
-		}
 	}
 
 	return 0;
@@ -123,4 +126,16 @@ int smp_call_function(ulong addr, ulong arg0, ulong arg1, int wait)
 	};
 
 	return send_ipi_many(&ipi, wait);
+}
+
+int smp_call_function_hart(u32 hart, ulong addr, ulong arg0, ulong arg1,
+			   int wait)
+{
+	struct ipi_data ipi = {
+		.addr = addr,
+		.arg0 = arg0,
+		.arg1 = arg1,
+	};
+
+	return send_ipi_hart(&ipi, hart, wait);
 }

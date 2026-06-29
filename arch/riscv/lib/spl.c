@@ -19,6 +19,11 @@ __weak int spl_board_init_f(void)
 	return 0;
 }
 
+__weak ulong spl_board_payload_hart(void)
+{
+	return gd->arch.boot_hart;
+}
+
 __weak void board_init_f(ulong dummy)
 {
 	int ret;
@@ -50,13 +55,37 @@ void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image)
 
 	image_entry_riscv_t image_entry =
 		(image_entry_riscv_t)spl_image->entry_point;
+	u32 *payload = (u32 *)spl_image->load_addr;
+
+	printf("Payload words: %08x %08x %08x %08x\n",
+	       payload[0], payload[1], payload[2], payload[3]);
+	flush_dcache_range(spl_image->load_addr,
+			   spl_image->load_addr + spl_image->size);
 	invalidate_icache_all();
 
+	printf("Jumping to payload at 0x%08x, size 0x%08x\n",
+	       (u32)spl_image->entry_point, (u32)spl_image->size);
 	debug("image entry point: 0x%lX\n", spl_image->entry_point);
+	ulong payload_hart = spl_board_payload_hart();
+
+	if (payload_hart != gd->arch.boot_hart) {
 #ifdef CONFIG_SPL_SMP
-	ret = smp_call_function(spl_image->entry_point, (ulong)fdt_blob, 0, 0);
-	if (ret)
-		hang();
+		printf("Starting payload on hart %lu; parking hart %ld\n",
+		       payload_hart, gd->arch.boot_hart);
+		ret = smp_call_function_hart(payload_hart,
+					     spl_image->entry_point,
+					     (ulong)fdt_blob, 0, 1);
+		if (ret)
+			panic("Cannot hand payload to hart %lu (error %d)\n",
+			      payload_hart, ret);
+
+		for (;;)
+			asm volatile("wfi");
+#else
+		panic("Payload hart %lu requires CONFIG_SPL_SMP\n",
+		      payload_hart);
 #endif
+	}
+
 	image_entry(gd->arch.boot_hart, fdt_blob);
 }

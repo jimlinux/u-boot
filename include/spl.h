@@ -564,6 +564,15 @@ int spl_load_image_fat_os(struct spl_image_info *spl_image,
 
 void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image);
 
+/**
+ * spl_board_payload_hart() - Return the hart that should run the payload
+ *
+ * Boards may override this when the boot hart is a management core.
+ *
+ * Return: payload hart ID
+ */
+ulong spl_board_payload_hart(void);
+
 /* SPL EXT image functions */
 int spl_load_image_ext(struct spl_image_info *spl_image,
 		       struct blk_desc *block_dev, int partition,

@@ -21,6 +21,11 @@
 
 DECLARE_GLOBAL_DATA_PTR;
 
+ulong spl_board_payload_hart(void)
+{
+	return 1;
+}
+
 int spl_board_init_f(void)
 {
 	int ret;
@@ -30,6 +35,19 @@ int spl_board_init_f(void)
 		debug("JH7110 SPL init failed: %d\n", ret);
 		return ret;
 	}
+
+	return 0;
+}
+
+int spl_parse_board_header(struct spl_image_info *spl_image,
+				  const void *image_header, size_t size)
+{
+	spl_image->size = 0x4 << 20;
+
+	spl_image->entry_point = 0x40000000;
+	spl_image->load_addr = 0x40000000;
+	spl_image->os = IH_OS_U_BOOT;
+	spl_image->name = "U-Boot";
 
 	return 0;
 }

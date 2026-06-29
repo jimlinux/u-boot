@@ -59,6 +59,19 @@ void handle_ipi(ulong hart);
 int smp_call_function(ulong addr, ulong arg0, ulong arg1, int wait);
 
 /**
+ * smp_call_function_hart() - Call a function on one target hart
+ *
+ * @hart: Target hart ID
+ * @addr: Address of function
+ * @arg0: First argument
+ * @arg1: Second argument
+ * @wait: Wait for the target to acknowledge the IPI
+ * @return 0 if OK, -ve on error
+ */
+int smp_call_function_hart(u32 hart, ulong addr, ulong arg0, ulong arg1,
+			   int wait);
+
+/**
  * riscv_init_ipi() - Initialize inter-process interrupt (IPI) driver
  *
  * Platform code must provide this function. This function is called once after
