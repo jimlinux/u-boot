@@ -24,6 +24,10 @@ __weak ulong spl_board_payload_hart(void)
 	return gd->arch.boot_hart;
 }
 
+__weak void spl_board_prepare_payload_hart(ulong hart)
+{
+}
+
 __weak void board_init_f(ulong dummy)
 {
 	int ret;
@@ -70,6 +74,7 @@ void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image)
 
 	if (payload_hart != gd->arch.boot_hart) {
 #ifdef CONFIG_SPL_SMP
+		spl_board_prepare_payload_hart(payload_hart);
 		printf("Starting payload on hart %lu; parking hart %ld\n",
 		       payload_hart, gd->arch.boot_hart);
 		ret = smp_call_function_hart(payload_hart,

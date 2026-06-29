@@ -573,6 +573,13 @@ void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image);
  */
 ulong spl_board_payload_hart(void);
 
+/**
+ * spl_board_prepare_payload_hart() - Quiesce board state for a target hart
+ *
+ * @hart: Target payload hart ID
+ */
+void spl_board_prepare_payload_hart(ulong hart);
+
 /* SPL EXT image functions */
 int spl_load_image_ext(struct spl_image_info *spl_image,
 		       struct blk_desc *block_dev, int partition,

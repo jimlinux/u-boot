@@ -18,12 +18,47 @@
 #include <spl.h>
 
 #define MODE_SELECT_REG		0x1702002c
+#define JH7110_PLIC_BASE	0x0c000000UL
+#define JH7110_PLIC_NDEV	136U
+#define PLIC_ENABLE_BASE	0x2000UL
+#define PLIC_ENABLE_STRIDE	0x80UL
+#define PLIC_CONTEXT_BASE	0x200000UL
+#define PLIC_CONTEXT_STRIDE	0x1000UL
+#define PLIC_CONTEXT_CLAIM	0x4UL
 
 DECLARE_GLOBAL_DATA_PTR;
 
 ulong spl_board_payload_hart(void)
 {
 	return 1;
+}
+
+void spl_board_prepare_payload_hart(ulong hart)
+{
+	/* Context 0 is S7 M-mode; U74 hart1 M-mode is context 1. */
+	ulong context = hart;
+	ulong enable = JH7110_PLIC_BASE + PLIC_ENABLE_BASE +
+			 context * PLIC_ENABLE_STRIDE;
+	ulong claim = JH7110_PLIC_BASE + PLIC_CONTEXT_BASE +
+			context * PLIC_CONTEXT_STRIDE + PLIC_CONTEXT_CLAIM;
+	ulong threshold = claim - PLIC_CONTEXT_CLAIM;
+
+	for (u32 count = 0; count < JH7110_PLIC_NDEV; count++) {
+		u32 irq = readl((void *)claim);
+
+		if (!irq)
+			break;
+		clrbits_le32((void *)(enable + (irq / 32U) * sizeof(u32)),
+			     BIT(irq % 32U));
+		asm volatile("fence iorw, iorw" ::: "memory");
+		writel(irq, (void *)claim);
+		asm volatile("fence iorw, iorw" ::: "memory");
+	}
+
+	for (u32 word = 0; word <= JH7110_PLIC_NDEV / 32U; word++)
+		writel(0, (void *)(enable + word * sizeof(u32)));
+	writel(0, (void *)threshold);
+	asm volatile("fence iorw, iorw" ::: "memory");
 }
 
 int spl_board_init_f(void)
