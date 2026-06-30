@@ -35,4 +35,20 @@ enum {
  */
 int spl_board_init_f(void);
 
+/**
+ * spl_board_payload_hart() - Return the hart that should run the payload
+ *
+ * Boards may override this when the boot hart is a management core.
+ *
+ * Return: payload hart ID
+ */
+ulong spl_board_payload_hart(void);
+
+/**
+ * spl_board_prepare_payload_hart() - Prepare a target hart for handoff
+ *
+ * @hart: Target payload hart ID
+ */
+void spl_board_prepare_payload_hart(ulong hart);
+
 #endif

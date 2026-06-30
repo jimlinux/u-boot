@@ -13,7 +13,7 @@
 
 DECLARE_GLOBAL_DATA_PTR;
 
-static int send_ipi_many(struct ipi_data *ipi, int wait)
+static int send_ipi_many(struct ipi_data *ipi, int wait, int target_hart)
 {
 	ofnode node, cpus;
 	u32 reg;
@@ -34,6 +34,8 @@ static int send_ipi_many(struct ipi_data *ipi, int wait)
 		ret = ofnode_read_u32(node, "reg", &reg);
 		if (ret)
 			continue;
+		if (target_hart >= 0 && reg != target_hart)
+			continue;
 
 		/* skip if it is the hart we are running on */
 		if (reg == gd->arch.boot_hart)
@@ -42,6 +44,8 @@ static int send_ipi_many(struct ipi_data *ipi, int wait)
 		if (reg >= CONFIG_NR_CPUS) {
 			pr_err("Hart ID %d is out of range, increase CONFIG_NR_CPUS\n",
 			       reg);
+			if (target_hart >= 0)
+				return -EINVAL;
 			continue;
 		}
 
@@ -77,9 +81,12 @@ static int send_ipi_many(struct ipi_data *ipi, int wait)
 					return ret;
 			}
 		}
+
+		if (target_hart >= 0)
+			return 0;
 	}
 
-	return 0;
+	return target_hart >= 0 ? -ENODEV : 0;
 }
 
 void handle_ipi(ulong hart)
@@ -122,5 +129,20 @@ int smp_call_function(ulong addr, ulong arg0, ulong arg1, int wait)
 		.arg1 = arg1,
 	};
 
-	return send_ipi_many(&ipi, wait);
+	return send_ipi_many(&ipi, wait, -1);
+}
+
+int smp_call_function_hart(u32 hart, ulong addr, ulong arg0, ulong arg1,
+			   int wait)
+{
+	struct ipi_data ipi = {
+		.addr = addr,
+		.arg0 = arg0,
+		.arg1 = arg1,
+	};
+
+	if (hart == gd->arch.boot_hart)
+		return -EINVAL;
+
+	return send_ipi_many(&ipi, wait, hart);
 }
