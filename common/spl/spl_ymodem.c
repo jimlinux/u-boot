@@ -86,7 +86,8 @@ int spl_ymodem_load_image(struct spl_image_info *spl_image,
 	struct image_header *ih = NULL;
 	ulong addr = 0;
 
-	info.mode = xyzModem_ymodem;
+	info.mode = IS_ENABLED(CONFIG_SPL_XMODEM_SUPPORT) ?
+		xyzModem_xmodem : xyzModem_ymodem;
 	ret = xyzModem_stream_open(&info, &err);
 	if (ret) {
 		printf("spl: ymodem err - %s\n", xyzModem_error(err));

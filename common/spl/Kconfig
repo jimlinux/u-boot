@@ -1232,6 +1232,14 @@ config SPL_YMODEM_SUPPORT
 	  means of transmitting U-Boot over a serial line for using in SPL,
 	  with a checksum to ensure correctness.
 
+config SPL_XMODEM_SUPPORT
+	bool "Use Xmodem for serial loading"
+	depends on SPL_YMODEM_SUPPORT
+	help
+	  Use the Xmodem protocol instead of Ymodem when loading an image
+	  over the SPL serial loader. Xmodem is useful for loading raw images
+	  from terminal programs which do not implement Ymodem reliably.
+
 config SPL_ATF
 	bool "Support ARM Trusted Firmware"
 	depends on ARM64 && SPL_FIT
