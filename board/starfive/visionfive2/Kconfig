@@ -29,6 +29,15 @@ config SPL_TEXT_BASE
 config SPL_OPENSBI_LOAD_ADDR
 	default 0x80000000
 
+config STARFIVE_VISIONFIVE2_SPL_UART_PAYLOAD
+	bool "Always load the SPL payload from UART"
+	depends on SPL_YMODEM_SUPPORT
+	select SPL_XMODEM_SUPPORT
+	help
+	  Keep SPL in non-volatile storage, but receive a raw development
+	  payload over UART using XMODEM after DDR initialization. The raw
+	  payload is loaded and executed at 0x40000000.
+
 config BOARD_SPECIFIC_OPTIONS # dummy
 	def_bool y
 	select STARFIVE_JH7110

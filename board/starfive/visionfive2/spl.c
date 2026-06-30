@@ -16,6 +16,7 @@
 #include <image.h>
 #include <log.h>
 #include <spl.h>
+#include <linux/sizes.h>
 
 #define MODE_SELECT_REG		0x1702002c
 #define JH7110_PLIC_BASE	0x0c000000UL
@@ -78,9 +79,27 @@ int spl_board_init_f(void)
 	return 0;
 }
 
+int spl_parse_board_header(struct spl_image_info *spl_image,
+			   const void *image_header, size_t size)
+{
+	if (!IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_UART_PAYLOAD))
+		return -EINVAL;
+
+	spl_image->size = SZ_4M;
+	spl_image->entry_point = 0x40000000;
+	spl_image->load_addr = 0x40000000;
+	spl_image->os = IH_OS_U_BOOT;
+	spl_image->name = "raw payload";
+
+	return 0;
+}
+
 u32 spl_boot_device(void)
 {
 	int boot_mode = 0;
+
+	if (IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_UART_PAYLOAD))
+		return BOOT_DEVICE_UART;
 
 	boot_mode = readl((const volatile void *)MODE_SELECT_REG) & 0x3;
 	switch (boot_mode) {
