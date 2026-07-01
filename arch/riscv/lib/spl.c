@@ -29,6 +29,11 @@ __weak void spl_board_prepare_payload_hart(ulong hart)
 {
 }
 
+__weak ulong spl_board_boot_hart_payload(ulong *size)
+{
+	return 0;
+}
+
 __weak void board_init_f(ulong dummy)
 {
 	int ret;
@@ -50,6 +55,8 @@ void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image)
 {
 	typedef void __noreturn (*image_entry_riscv_t)(ulong hart, void *dtb);
 	void *fdt_blob;
+	ulong boot_hart_payload;
+	ulong boot_hart_payload_size;
 	ulong payload_hart;
 	__maybe_unused int ret;
 
@@ -67,6 +74,28 @@ void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image)
 	invalidate_icache_all();
 
 	debug("image entry point: 0x%lX\n", spl_image->entry_point);
+	boot_hart_payload = spl_board_boot_hart_payload(&boot_hart_payload_size);
+	if (boot_hart_payload) {
+#ifdef CONFIG_SPL_SMP
+		image_entry_riscv_t boot_hart_entry =
+			(image_entry_riscv_t)boot_hart_payload;
+
+		flush_dcache_range(boot_hart_payload,
+				   boot_hart_payload + boot_hart_payload_size);
+		invalidate_icache_all();
+		puts("Starting Linux payload on U74 harts and Zephyr on S7\n");
+		ret = smp_call_function(spl_image->entry_point,
+					(ulong)fdt_blob, 0, 1);
+		if (ret)
+			panic("Cannot start payload on secondary harts (error %d)\n",
+			      ret);
+
+		boot_hart_entry(gd->arch.boot_hart, NULL);
+#else
+		panic("Auxiliary boot-hart payload requires CONFIG_SPL_SMP\n");
+#endif
+	}
+
 	payload_hart = spl_board_payload_hart();
 
 	if (payload_hart != gd->arch.boot_hart) {

@@ -51,4 +51,12 @@ ulong spl_board_payload_hart(void);
  */
 void spl_board_prepare_payload_hart(ulong hart);
 
+/**
+ * spl_board_boot_hart_payload() - Return an auxiliary boot-hart payload
+ *
+ * @size: Auxiliary payload size for cache maintenance
+ * Return: payload entry address, or 0 when no auxiliary payload is present
+ */
+ulong spl_board_boot_hart_payload(ulong *size);
+
 #endif
