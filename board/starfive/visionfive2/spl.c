@@ -27,8 +27,15 @@
 #define PLIC_CONTEXT_STRIDE	0x1000UL
 #define PLIC_CONTEXT_CLAIM	0x4UL
 #define PLIC_ENABLE_WORDS	DIV_ROUND_UP(JH7110_PLIC_NDEV + 1, 32)
+#define VF2_S7_PAYLOAD_ADDR	0x6e800000UL
+#define VF2_S7_PAYLOAD_SIZE	SZ_8M
 
 DECLARE_GLOBAL_DATA_PTR;
+
+static ulong s7_payload_addr;
+static ulong s7_payload_size;
+
+static void spl_enable_uart2(void);
 
 ulong spl_board_payload_hart(void)
 {
@@ -85,13 +92,38 @@ int spl_parse_board_header(struct spl_image_info *spl_image,
 	if (!IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_UART_PAYLOAD))
 		return -EINVAL;
 
-	spl_image->size = SZ_4M;
-	spl_image->entry_point = 0x40000000;
-	spl_image->load_addr = 0x40000000;
+	if (IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_AMP_BOOT)) {
+		spl_image->size = VF2_S7_PAYLOAD_SIZE;
+		spl_image->entry_point = VF2_S7_PAYLOAD_ADDR;
+		spl_image->load_addr = VF2_S7_PAYLOAD_ADDR;
+	} else {
+		spl_image->size = SZ_4M;
+		spl_image->entry_point = 0x40000000;
+		spl_image->load_addr = 0x40000000;
+	}
 	spl_image->os = IH_OS_U_BOOT;
 	spl_image->name = "raw payload";
 
 	return 0;
+}
+
+u32 spl_board_next_boot_device(struct spl_image_info *spl_image)
+{
+	if (!IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_AMP_BOOT) ||
+	    spl_image->boot_device != BOOT_DEVICE_UART || s7_payload_addr)
+		return SPL_BOOT_DEVICE_NONE;
+
+	s7_payload_addr = spl_image->entry_point;
+	s7_payload_size = spl_image->size;
+	spl_enable_uart2();
+
+	return BOOT_DEVICE_SPI;
+}
+
+ulong spl_board_boot_hart_payload(ulong *size)
+{
+	*size = s7_payload_size;
+	return s7_payload_addr;
 }
 
 u32 spl_boot_device(void)

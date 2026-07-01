@@ -15,6 +15,7 @@
 #include <dm/device.h>
 #include <env.h>
 #include <inttypes.h>
+#include <fdtdec.h>
 #include <misc.h>
 #include <linux/bitops.h>
 #include <asm/arch/gpio.h>
@@ -623,5 +624,23 @@ int board_fix_fdt(void *fdt)
 	}
 
 	return 0;
+}
+#endif
+
+#ifdef CONFIG_OF_BOARD_SETUP
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	const struct fdt_memory amp_memory = {
+		.start = 0x6e400000,
+		.end = 0x6fffffff,
+	};
+	int ret;
+
+	ret = fdtdec_add_reserved_memory(blob, "jh7110_amp", &amp_memory,
+					 NULL, true);
+	if (ret)
+		printf("Failed to reserve JH7110 AMP memory: %d\n", ret);
+
+	return ret;
 }
 #endif

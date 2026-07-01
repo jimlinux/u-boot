@@ -38,6 +38,14 @@ config STARFIVE_VISIONFIVE2_SPL_UART_PAYLOAD
 	  payload over UART using XMODEM after DDR initialization. The raw
 	  payload is loaded and executed at 0x40000000.
 
+config STARFIVE_VISIONFIVE2_SPL_AMP_BOOT
+	bool "Run a UART payload on S7 alongside the QSPI payload on U74"
+	depends on STARFIVE_VISIONFIVE2_SPL_UART_PAYLOAD
+	help
+	  Receive Zephyr over UART into its reserved DRAM region, then load the
+	  normal QSPI firmware payload. Start the QSPI payload on U74 hart 1-4
+	  and run Zephyr on the S7 boot hart.
+
 config BOARD_SPECIFIC_OPTIONS # dummy
 	def_bool y
 	select STARFIVE_JH7110
