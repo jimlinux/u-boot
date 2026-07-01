@@ -564,6 +564,16 @@ int spl_load_image_fat_os(struct spl_image_info *spl_image,
 
 void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image);
 
+#define SPL_BOOT_DEVICE_NONE ((u32)-1)
+
+/**
+ * spl_board_next_boot_device() - Request an additional SPL image load
+ *
+ * @spl_image: Image most recently loaded by SPL
+ * Return: boot device for the next image, or SPL_BOOT_DEVICE_NONE
+ */
+u32 spl_board_next_boot_device(struct spl_image_info *spl_image);
+
 /* SPL EXT image functions */
 int spl_load_image_ext(struct spl_image_info *spl_image,
 		       struct blk_desc *block_dev, int partition,

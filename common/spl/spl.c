@@ -108,6 +108,11 @@ void __weak spl_perform_fixups(struct spl_image_info *spl_image)
 {
 }
 
+u32 __weak spl_board_next_boot_device(struct spl_image_info *spl_image)
+{
+	return SPL_BOOT_DEVICE_NONE;
+}
+
 void spl_fixup_fdt(void *fdt_blob)
 {
 #if defined(CONFIG_SPL_OF_LIBFDT)
@@ -671,6 +676,7 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
 		BOOT_DEVICE_NONE,
 	};
 	struct spl_image_info spl_image;
+	u32 next_boot_device;
 	int ret;
 
 	debug(">>" SPL_TPL_PROMPT "board_init_r()\n");
@@ -743,6 +749,24 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
 		else
 			puts(SPL_TPL_PROMPT "failed to boot from all boot devices\n");
 		hang();
+	}
+
+	while ((next_boot_device = spl_board_next_boot_device(&spl_image)) !=
+	       SPL_BOOT_DEVICE_NONE) {
+		u32 next_boot_list[] = { next_boot_device, BOOT_DEVICE_NONE };
+
+		memset(&spl_image, '\0', sizeof(spl_image));
+#ifdef CONFIG_SYS_SPL_ARGS_ADDR
+		spl_image.arg = (void *)CONFIG_SYS_SPL_ARGS_ADDR;
+#endif
+		spl_image.boot_device = BOOT_DEVICE_NONE;
+		ret = boot_from_devices(&spl_image, next_boot_list,
+					ARRAY_SIZE(next_boot_list));
+		if (ret) {
+			printf(SPL_TPL_PROMPT
+			       "failed to load additional image (err=%d)\n", ret);
+			hang();
+		}
 	}
 
 	spl_perform_fixups(&spl_image);
