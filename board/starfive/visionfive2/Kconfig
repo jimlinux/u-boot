@@ -46,6 +46,16 @@ config STARFIVE_VISIONFIVE2_SPL_AMP_BOOT
 	  normal QSPI firmware payload. Start the QSPI payload on U74 hart 1-4
 	  and run Zephyr on the S7 boot hart.
 
+config STARFIVE_VISIONFIVE2_SPL_PAYLOAD_CRC
+	bool "Require CRC-protected Zephyr payloads"
+	depends on STARFIVE_VISIONFIVE2_SPL_AMP_BOOT
+	select SPL_LEGACY_IMAGE_SUPPORT
+	select SPL_LEGACY_IMAGE_CRC_CHECK
+	help
+	  Require both SD and UART Zephyr payloads to use a legacy image header
+	  with header and data CRC checks. When disabled, both paths accept a raw
+	  zephyr.bin payload instead.
+
 config BOARD_SPECIFIC_OPTIONS # dummy
 	def_bool y
 	select STARFIVE_JH7110

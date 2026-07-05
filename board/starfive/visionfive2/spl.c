@@ -91,6 +91,8 @@ int spl_parse_board_header(struct spl_image_info *spl_image,
 {
 	if (!IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_UART_PAYLOAD))
 		return -EINVAL;
+	if (IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_PAYLOAD_CRC))
+		return -EINVAL;
 
 	if (IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_AMP_BOOT)) {
 		spl_image->size = VF2_S7_PAYLOAD_SIZE;
@@ -110,7 +112,8 @@ int spl_parse_board_header(struct spl_image_info *spl_image,
 u32 spl_board_next_boot_device(struct spl_image_info *spl_image)
 {
 	if (!IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_AMP_BOOT) ||
-	    spl_image->boot_device != BOOT_DEVICE_UART || s7_payload_addr)
+	    (spl_image->boot_device != BOOT_DEVICE_MMC2 &&
+	     spl_image->boot_device != BOOT_DEVICE_UART) || s7_payload_addr)
 		return SPL_BOOT_DEVICE_NONE;
 
 	s7_payload_addr = spl_image->entry_point;
@@ -124,6 +127,17 @@ ulong spl_board_boot_hart_payload(ulong *size)
 {
 	*size = s7_payload_size;
 	return s7_payload_addr;
+}
+
+void board_boot_order(u32 *spl_boot_list)
+{
+	if (IS_ENABLED(CONFIG_STARFIVE_VISIONFIVE2_SPL_AMP_BOOT)) {
+		spl_boot_list[0] = BOOT_DEVICE_MMC2;
+		spl_boot_list[1] = BOOT_DEVICE_UART;
+		return;
+	}
+
+	spl_boot_list[0] = spl_boot_device();
 }
 
 u32 spl_boot_device(void)
