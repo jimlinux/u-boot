@@ -574,6 +574,15 @@ void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image);
 ulong spl_board_payload_hart(void);
 
 /**
+ * spl_board_payload_hart_mask() - Return all harts that enter the payload
+ *
+ * The primary payload hart must be included in this mask.
+ *
+ * Return: payload hart mask
+ */
+ulong spl_board_payload_hart_mask(void);
+
+/**
  * spl_board_prepare_payload_hart() - Quiesce board state for a target hart
  *
  * @hart: Target payload hart ID

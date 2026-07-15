@@ -33,10 +33,15 @@ ulong spl_board_payload_hart(void)
 	return 1;
 }
 
+ulong spl_board_payload_hart_mask(void)
+{
+	return BIT(1) | BIT(2) | BIT(3) | BIT(4);
+}
+
 void spl_board_prepare_payload_hart(ulong hart)
 {
-	/* Context 0 is S7 M-mode; U74 hart1 M-mode is context 1. */
-	ulong context = hart;
+	/* U74 M-mode contexts are 1, 3, 5 and 7 for harts 1 through 4. */
+	ulong context = 2 * hart - 1;
 	ulong enable = JH7110_PLIC_BASE + PLIC_ENABLE_BASE +
 			 context * PLIC_ENABLE_STRIDE;
 	ulong claim = JH7110_PLIC_BASE + PLIC_CONTEXT_BASE +

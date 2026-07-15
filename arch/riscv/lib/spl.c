@@ -24,6 +24,11 @@ __weak ulong spl_board_payload_hart(void)
 	return gd->arch.boot_hart;
 }
 
+__weak ulong spl_board_payload_hart_mask(void)
+{
+	return BIT(spl_board_payload_hart());
+}
+
 __weak void spl_board_prepare_payload_hart(ulong hart)
 {
 }
@@ -71,12 +76,43 @@ void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image)
 	       (u32)spl_image->entry_point, (u32)spl_image->size);
 	debug("image entry point: 0x%lX\n", spl_image->entry_point);
 	ulong payload_hart = spl_board_payload_hart();
+	ulong payload_hart_mask = spl_board_payload_hart_mask();
+	ulong hart;
+
+	if (!(payload_hart_mask & BIT(payload_hart)))
+		panic("Primary payload hart %lu is absent from mask 0x%lx\n",
+		      payload_hart, payload_hart_mask);
+
+#ifdef CONFIG_SPL_SMP
+	printf("Starting payload on hart mask 0x%lx; primary hart %lu\n",
+	       payload_hart_mask, payload_hart);
+
+	/* Start secondaries first so they wait in the payload's SMP reset path. */
+	for (hart = 0; hart < CONFIG_NR_CPUS; hart++) {
+		if (!(payload_hart_mask & BIT(hart)) ||
+		    hart == payload_hart || hart == gd->arch.boot_hart)
+			continue;
+
+		printf("Launching secondary payload hart %lu\n", hart);
+		spl_board_prepare_payload_hart(hart);
+		ret = smp_call_function_hart(hart, spl_image->entry_point,
+					     (ulong)fdt_blob, 0, 0);
+		if (ret)
+			panic("Cannot hand payload to hart %lu (error %d)\n",
+			      hart, ret);
+	}
+#else
+	if (payload_hart_mask & ~BIT(gd->arch.boot_hart))
+		panic("Payload hart mask 0x%lx requires CONFIG_SPL_SMP\n",
+		      payload_hart_mask);
+#endif
 
 	if (payload_hart != gd->arch.boot_hart) {
 #ifdef CONFIG_SPL_SMP
-		spl_board_prepare_payload_hart(payload_hart);
-		printf("Starting payload on hart %lu; parking hart %ld\n",
+		printf("Launching primary payload hart %lu; parking SPL boot hart %ld\n",
 		       payload_hart, gd->arch.boot_hart);
+
+		spl_board_prepare_payload_hart(payload_hart);
 		ret = smp_call_function_hart(payload_hart,
 					     spl_image->entry_point,
 					     (ulong)fdt_blob, 0, 1);
