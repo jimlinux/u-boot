@@ -21,7 +21,7 @@ branch, which provides the SPL that starts Zephyr on S7.
 The commands below use these source trees:
 
 ```text
-U-Boot:  /home/linux/starfive/u-boot-linux-reserved
+U-Boot:  /home/linux/starfive/u-boot
 OpenSBI: /home/linux/starfive/full-sdk/VisionFive2/opensbi
 FIT ITS: /home/linux/starfive/Tools/uboot_its
 ```
@@ -31,7 +31,8 @@ Ensure `riscv64-linux-gnu-gcc` is available in `PATH`.
 ## Build U-Boot
 
 ```sh
-cd /home/linux/starfive/u-boot-linux-reserved
+cd /home/linux/starfive/u-boot
+git switch vf2-linux-amp-reserved
 make distclean
 make ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu- \
     starfive_visionfive2_defconfig
@@ -41,7 +42,7 @@ make -j"$(nproc)" ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu-
 The OpenSBI payload input is:
 
 ```text
-/home/linux/starfive/u-boot-linux-reserved/u-boot.bin
+/home/linux/starfive/u-boot/u-boot.bin
 ```
 
 ## Build OpenSBI with U-Boot
@@ -51,7 +52,7 @@ cd /home/linux/starfive/full-sdk/VisionFive2/opensbi
 make distclean
 make -j"$(nproc)" PLATFORM=generic \
     CROSS_COMPILE=riscv64-linux-gnu- \
-    FW_PAYLOAD_PATH=/home/linux/starfive/u-boot-linux-reserved/u-boot.bin
+    FW_PAYLOAD_PATH=/home/linux/starfive/u-boot/u-boot.bin
 ```
 
 The combined OpenSBI/U-Boot binary is:
@@ -73,7 +74,7 @@ cp /home/linux/starfive/Tools/uboot_its/visionfive2-uboot-fit-image.its \
 cp /home/linux/starfive/full-sdk/VisionFive2/opensbi/build/platform/generic/firmware/fw_payload.bin \
     /tmp/vf2-amp-fit/
 cd /tmp/vf2-amp-fit
-/home/linux/starfive/u-boot-linux-reserved/tools/mkimage \
+/home/linux/starfive/u-boot/tools/mkimage \
     -f visionfive2-uboot-fit-image.its \
     -A riscv -O u-boot -T firmware \
     visionfive2_fw_payload-amp-reserved.img
